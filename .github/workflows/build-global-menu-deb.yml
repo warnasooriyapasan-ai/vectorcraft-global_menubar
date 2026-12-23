@@ -87,6 +87,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-deps-
 
+      - name: Resolve version from latest upstream VectorCraft release
+        run: |
+          CARGO_VER=$(awk '
+            /^\[/ { in_pkg = ($0 == "[workspace.package]") ; next }
+            in_pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }
+          ' Cargo.toml)
+          UPSTREAM_VER=$(curl -fsSL https://api.github.com/repos/storytold/vectorcraft/releases/latest \
+            | jq -r '.tag_name // ""' | sed 's/^v//')
+          RESOLVED="$CARGO_VER"
+          if [[ -n "$UPSTREAM_VER" ]]; then
+            HIGHEST=$(printf '%s\n%s\n' "$CARGO_VER" "$UPSTREAM_VER" | sort -V | tail -n 1)
+            RESOLVED="$HIGHEST"
+          fi
+          echo "Cargo.toml version: $CARGO_VER | Upstream latest: $UPSTREAM_VER | Using: $RESOLVED"
+          echo "VECTORCRAFT_VERSION=${RESOLVED}" >> "$GITHUB_ENV"
+
       - name: Build and package VectorCraft .deb
         env:
           CRAFT_FONTS_DIR: /tmp/craft-fonts
@@ -102,10 +118,7 @@ jobs:
       - name: Determine release metadata
         id: meta
         run: |
-          VERSION=$(awk '
-            /^\[/ { in_pkg = ($0 == "[workspace.package]") ; next }
-            in_pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }
-          ' Cargo.toml)
+          VERSION="${VECTORCRAFT_VERSION}"
           SHORT_SHA="${GITHUB_SHA::7}"
           TAG="${{ inputs.release_tag }}"
           if [[ -z "$TAG" ]]; then
