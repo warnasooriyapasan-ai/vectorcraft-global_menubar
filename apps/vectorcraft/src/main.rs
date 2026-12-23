@@ -43,6 +43,8 @@ mod gpu;
 mod hang_watch;
 mod launch_profile;
 #[cfg(target_os = "linux")]
+mod linux_menu;
+#[cfg(target_os = "linux")]
 mod linux_stylus;
 mod logging;
 #[cfg(all(target_os = "macos", feature = "wgpu"))]
@@ -349,7 +351,7 @@ Options:
                                  (may be given more than once)
   --automation-write-root <dir>  Confine the files control requests write to <dir>
                                  (may be given more than once)
-  --in-window-menus              Keep the menus inside the window on macOS
+  --in-window-menus              Keep the menus inside the window (macOS and Linux global menu)
                                  (or VECTORCRAFT_IN_WINDOW_MENUS=1)
   --new-instance                 Open the files in a new window even when VectorCraft
                                  already runs (Windows and Linux)
@@ -1344,7 +1346,15 @@ fn main() -> std::process::ExitCode {
                         app.services.native_menu = vectorcraft_ui_egui::menus::native::install(&cc.egui_ctx, &mut app);
                     }
                 }
-                #[cfg(not(target_os = "macos"))]
+                #[cfg(target_os = "linux")]
+                {
+                    if !in_window_menus {
+                        let initial = vectorcraft_ui_egui::menus::native::initial_linux_bar(&cc.egui_ctx, &mut app);
+                        app.services.native_menu = linux_menu::install(&cc.egui_ctx, winit_window.as_ref(), &initial);
+                    }
+                    single_instance::set_ui(&cc.egui_ctx);
+                }
+                #[cfg(not(any(target_os = "macos", target_os = "linux")))]
                 {
                     let _ = in_window_menus;
                     single_instance::set_ui(&cc.egui_ctx);

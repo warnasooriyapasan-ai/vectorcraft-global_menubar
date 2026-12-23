@@ -1,0 +1,163 @@
+name: Build Linux .deb (Global Menu Bar)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag (leave empty for automatic v<version>-global-menu-<sha>)"
+        type: string
+        default: ""
+      publish_release:
+        description: "Publish the built .deb to GitHub Releases on this repository"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "packaging/linux/**"
+      - ".github/workflows/build-global-menu-deb.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-global-menu-deb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-deb:
+    name: Build Linux x86_64 .deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Free runner disk space
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout craft-fonts (upstream font bundle)
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: 16bbfc3d451fad51971ca3f2a28c1e69e279b67c
+          path: ../craft-fonts
+
+      - name: Install Rust toolchain (minimal)
+        run: |
+          CHANNEL=$(awk -F'"' '/^channel[[:space:]]*=/{print $2; exit}' rust-toolchain.toml)
+          echo "RUSTUP_TOOLCHAIN=${CHANNEL}" >> "$GITHUB_ENV"
+          rustup toolchain install "${CHANNEL}" --profile minimal --no-self-update
+          rustup default "${CHANNEL}"
+          rustc -vV
+          cargo -vV
+
+      - name: Install Linux build dependencies and nfpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libvulkan-dev libwayland-dev libxkbcommon-dev \
+            desktop-file-utils curl jq
+          NFPM_URL=$(curl -fsSL https://api.github.com/repos/goreleaser/nfpm/releases/latest \
+            | jq -r '.assets[] | select(.name | test("_amd64\\.deb$")) | .browser_download_url' \
+            | head -n 1)
+          curl -fsSL "$NFPM_URL" -o /tmp/nfpm.deb
+          sudo dpkg -i /tmp/nfpm.deb
+          rm -f /tmp/nfpm.deb
+          nfpm --version
+
+      - name: Cache Cargo registry and git dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-deps-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-deps-
+
+      - name: Build and package VectorCraft .deb
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/../craft-fonts
+          VECTORCRAFT_MAINTAINER: "warnasooriyapasan-ai (Linux Global Menu Fork; upstream VectorCraft by ArtCraft / Storytold)"
+          CARGO_PROFILE_RELEASE_LTO: "thin"
+          CARGO_PROFILE_RELEASE_DEBUG: "false"
+        run: |
+          bash packaging/linux/package.sh --formats deb
+          ls -lh dist/release/
+          (cd dist/release && sha256sum *.deb > SHA256SUMS.txt)
+          cat dist/release/SHA256SUMS.txt
+
+      - name: Determine release metadata
+        id: meta
+        run: |
+          VERSION=$(awk '
+            /^\[/ { in_pkg = ($0 == "[workspace.package]") ; next }
+            in_pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }
+          ' Cargo.toml)
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG="${{ inputs.release_tag }}"
+          if [[ -z "$TAG" ]]; then
+            TAG="v${VERSION}-global-menu-${SHORT_SHA}"
+          fi
+          DEB_FILE=$(ls dist/release/*.deb | head -n 1)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "deb_file=${DEB_FILE}" >> "$GITHUB_OUTPUT"
+          echo "deb_name=$(basename "$DEB_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload .deb workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vectorcraft-linux-global-menu-deb-${{ steps.meta.outputs.short_sha }}
+          path: |
+            dist/release/*.deb
+            dist/release/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          DEB_NAME="${{ steps.meta.outputs.deb_name }}"
+          cat > /tmp/release-notes.md <<EOF
+          ## VectorCraft ${VERSION} — Linux Global Menu Bar Build
+
+          Automated Linux \`x86_64\` \`.deb\` build of **[VectorCraft](https://github.com/storytold/vectorcraft)** (by the **ArtCraft / Storytold** team) with **Linux Global Menu Bar** support (submitted upstream in [storytold/vectorcraft#14300](https://github.com/storytold/vectorcraft/pull/14300)).
+
+          ### What's included
+          - Native **Wayland** global menu bar via \`org_kde_kwin_appmenu_manager\` (Cutefish OS, KDE Plasma Wayland)
+          - **X11 / XWayland** global menu bar fallback via \`com.canonical.AppMenu.Registrar\`
+          - Full \`com.canonical.dbusmenu\` export (labels, shortcuts, submenus, check/radio states, live updates)
+          - Automatically hides the in-window menu bar when hosted by the OS global menu bar (opt out anytime with \`--in-window-menus\`, \`VECTORCRAFT_IN_WINDOW_MENUS=1\`, or \`VECTORCRAFT_NO_GLOBAL_MENU=1\`)
+
+          ### Install
+          \`\`\`bash
+          sudo apt install ./${DEB_NAME}
+          \`\`\`
+
+          ### Credits & License
+          All credit for VectorCraft goes to the **[ArtCraft / Storytold team](https://getartcraft.com/apps/vectorcraft)** and upstream contributors (\`MIT OR Apache-2.0\`).
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/*.deb dist/release/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" dist/release/*.deb dist/release/SHA256SUMS.txt \
+              --title "VectorCraft ${VERSION} (Linux Global Menu Bar)" \
+              --notes-file /tmp/release-notes.md
+          fi
