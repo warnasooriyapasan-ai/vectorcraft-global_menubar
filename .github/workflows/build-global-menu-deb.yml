@@ -106,6 +106,8 @@ jobs:
       - name: Build and package VectorCraft .deb
         env:
           CRAFT_FONTS_DIR: /tmp/craft-fonts
+          VECTORCRAFT_PACKAGED: "1"
+          VECTORCRAFT_BUILD_SHA: ${{ github.sha }}
           VECTORCRAFT_MAINTAINER: "warnasooriyapasan-ai (Linux Global Menu Fork; upstream VectorCraft by ArtCraft / Storytold)"
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
