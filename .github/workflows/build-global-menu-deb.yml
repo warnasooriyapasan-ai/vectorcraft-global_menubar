@@ -107,10 +107,14 @@ jobs:
         env:
           CRAFT_FONTS_DIR: /tmp/craft-fonts
           VECTORCRAFT_MAINTAINER: "warnasooriyapasan-ai (Linux Global Menu Fork; upstream VectorCraft by ArtCraft / Storytold)"
-          CARGO_PROFILE_RELEASE_LTO: "thin"
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
           CARGO_PROFILE_RELEASE_DEBUG: "false"
         run: |
-          bash packaging/linux/package.sh --formats deb
+          # Build binaries sequentially without ThinLTO so free 16 GB GitHub runners never swap-thrash during link.
+          cargo build --release --locked -p vectorcraft
+          cargo build --release --locked -p vectorcraft-cli
+          bash packaging/linux/package.sh --skip-build --formats deb
           ls -lh dist/release/
           (cd dist/release && sha256sum *.deb > SHA256SUMS.txt)
           cat dist/release/SHA256SUMS.txt
