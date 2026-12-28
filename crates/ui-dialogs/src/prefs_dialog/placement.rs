@@ -293,7 +293,7 @@ pub const PREF_PLACEMENT: &[Page] = &[
                     "hidePropertiesSnapOptions",
                 ],
             ),
-            section("Menus", &["menuToggleCheckmarks", "windowPanelsInOneList"]),
+            section("Menus", &["menuToggleCheckmarks", "windowPanelsInOneList", "linuxGlobalMenu"]),
             section("Document Tabs", &["openDocumentsAsTabs", "largeTabs", "compactTabs", "regularWidthTabTitles"]),
             section("Window", &["systemTitleBar", "appTitleBar", "linuxDisplayServer"]),
             section("UI Scaling", &["uiScaling", "scaleCursorWithUi"]),
@@ -346,6 +346,7 @@ pub const PREF_PLACEMENT: &[Page] = &[
 const SYNONYMS: &[(&str, &str)] = &[
     ("doubleClickToIsolate", "double click"),
     ("linuxDisplayServer", "Wayland X11 XWayland"),
+    ("linuxGlobalMenu", "global menu bar top bar panel dbusmenu Wayland X11"),
     ("explorerAppIcon", "thumbnail preview Windows"),
     ("historyStates", "undo redo memory"),
     ("snapToPointTolerance", "snap snapping"),

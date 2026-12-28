@@ -263,3 +263,45 @@ fn moving_a_floating_panel_leaves_the_menus_as_they_are() {
     crate::toolbar::set_shown(&mut app, false);
     assert_ne!(menus::model::state_key(&app, None), floated, "the toolbar hidden");
 }
+
+/// A backend whose host can come and go, as a Linux desktop's menu widget does.
+struct HostedFake(Rc<std::cell::Cell<bool>>);
+
+impl Backend for HostedFake {
+    fn sync(&mut self, _: &MenuBar) {}
+    fn drain(&mut self) -> Vec<MenuEvent> {
+        Vec::new()
+    }
+    fn hosted(&self) -> bool {
+        self.0.get()
+    }
+    fn attach(&mut self, _dispatch: Dispatch) {}
+}
+
+/// Without a confirmed host the in-window bar stays and `ui.inspect` reports no native menu bar; it
+/// hides while a host shows the menus and comes back when the host leaves.
+#[test]
+fn the_native_menu_bar_is_reported_only_while_a_host_shows_it() {
+    let hosted = Rc::new(std::cell::Cell::new(false));
+    let mut app = app(false);
+    app.services.native_menu = Some(NativeMenu::new(Box::new(HostedFake(Rc::clone(&hosted)))));
+    let ctx = crate::testing::ui_context();
+    for (host, expect) in [(false, false), (true, true), (false, false)] {
+        hosted.set(host);
+        assert_eq!(app.native_menu_hosted(), expect, "host present: {host}");
+        assert_eq!(crate::control::inspect(&app, &ctx)["nativeMenuBar"], json!(expect), "host present: {host}");
+    }
+}
+
+/// At first start the Linux global menu preference is off, and Preferences shows it on Linux only.
+#[test]
+fn the_linux_global_menu_preference_is_off_at_first_start_and_linux_only() {
+    let mut app = app(false);
+    assert!(!app.session.prefs.linux_global_menu);
+    crate::prefs_dialog::open(&mut app, Some("User Interface"));
+    let fields = crate::prefs_dialog::fields(&app).expect("User Interface preferences fields");
+    assert_eq!(fields.contains_key("linuxGlobalMenu"), cfg!(target_os = "linux"));
+    if cfg!(target_os = "linux") {
+        assert_eq!(fields["linuxGlobalMenu"], json!(false));
+    }
+}
