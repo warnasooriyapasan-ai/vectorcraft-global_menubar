@@ -40,7 +40,7 @@ fn main() -> Result<(), String> {
             }
         }
     } else {
-        std::env::var("CARGO_PKG_VERSION").unwrap_or_default()
+        feed_identity().unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default())
     };
     println!("cargo:rustc-env=VECTORCRAFT_BUILT_VERSION={built_version}");
 

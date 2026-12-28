@@ -12,7 +12,20 @@
   <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png" width="128" height="128" alt="VectorCraft icon: an engraved dragon on a red tile">
 </p>
 
-<h1 align="center">VectorCraft</h1>
+<h1 align="center">VectorCraft — Linux Global Menu Bar Fork</h1>
+
+> [!IMPORTANT]
+> **About this fork:** This repository (`warnasooriyapasan-ai/vectorcraft-global_menubar`) is a community fork of **[storytold/vectorcraft](https://github.com/storytold/vectorcraft)** (created by the **ArtCraft / Storytold** team) that adds **Linux Global Menu Bar support** and provides free automated Linux `.deb` builds via GitHub Actions.
+>
+> - **What this fork adds:** Exports VectorCraft's menu bar over **`com.canonical.dbusmenu`** via `craft::menu::linux` and attaches it natively to Linux global menu bars over **Wayland (`org_kde_kwin_appmenu_manager`)** (tested on **Cutefish OS** & compatible with **KDE Plasma Wayland**) with **X11 / XWayland (`com.canonical.AppMenu.Registrar`)** fallback.
+> - **Enable in Preferences:** Turn on **Preferences › User Interface › Menus › Use Desktop Global Menu Bar** (off by default). The in-window menu bar stays visible until a verified desktop menu host confirms and returns automatically if the host leaves. You can also force in-window menus anytime with `vectorcraft --in-window-menus` or `VECTORCRAFT_IN_WINDOW_MENUS=1`.
+> - **Upstream Pull Requests:** Submitted upstream in **[storytold/craft-libs#11536](https://github.com/storytold/craft-libs/pull/11536)** (shared Linux DBusMenu backend) and **[storytold/vectorcraft#14300](https://github.com/storytold/vectorcraft/pull/14300)** (VectorCraft preference & wiring).
+> - **Download `.deb` builds:** Grab prebuilt `x86_64` `.deb` packages from **[GitHub Releases](https://github.com/warnasooriyapasan-ai/vectorcraft-global_menubar/releases)** and install with `sudo apt install ./vectorcraft-*-linux-x86_64.deb`.
+> - **Credits & License:** Full credit for VectorCraft belongs to the **[ArtCraft / Storytold team](https://getartcraft.com/apps/vectorcraft)** and all upstream VectorCraft contributors (`MIT OR Apache-2.0`). The original VectorCraft README and credits are preserved in full below.
+
+---
+
+<h2 align="center">Original VectorCraft README</h2>
 
 <p align="center">
   <b>Vector illustration; an open-source, modern vector art application, built in pure Rust.</b>
